@@ -1,0 +1,42 @@
+{
+  "poll_interval_minutes": {
+    "description": "后台定时轮询 RSS 订阅源的间隔时间（分钟，最小 3 分钟）",
+    "type": "int",
+    "default": 15
+  },
+  "max_feeds_per_session": {
+    "description": "单个会话最多可添加的订阅源数量",
+    "type": "int",
+    "default": 15
+  },
+  "max_items_per_push": {
+    "description": "单次推送最多展示的新条目数（防止单次更新过多刷屏）",
+    "type": "int",
+    "default": 5
+  },
+  "request_timeout_seconds": {
+    "description": "单个 RSS 源 HTTP 拉取超时时间（秒）",
+    "type": "int",
+    "default": 15
+  },
+  "proxy_url": {
+    "description": "可选 HTTP 代理地址（如 http://127.0.0.1:7890，留空直连）",
+    "type": "string",
+    "default": ""
+  },
+  "ai_summary_enabled": {
+    "description": "新条目推送时是否尝试调用当前 LLM 自动提炼 1~2 句中文核心要点（无模型或失败时自动回退原文摘要）",
+    "type": "bool",
+    "default": false
+  },
+  "admin_only_manage": {
+    "description": "是否仅允许管理员添加/删除/修改订阅源",
+    "type": "bool",
+    "default": false
+  },
+  "admin_user_ids": {
+    "description": "额外管理员用户 ID 列表（逗号分隔）",
+    "type": "string",
+    "default": ""
+  }
+}

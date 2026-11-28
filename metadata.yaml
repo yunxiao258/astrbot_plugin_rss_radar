@@ -1,0 +1,14 @@
+name: astrbot_plugin_rss_radar
+display_name: RSS 全网精准订阅雷达
+desc: 群聊与私聊 RSS/Atom 精准订阅雷达：内置精选源模板、正反向关键词过滤、SSRF 防护、首次静默基线防刷屏、可选 AI 提炼要点与生态中枢归档联动
+help: |
+  统一入口：/订阅（别名 /rss、/雷达）
+  - /订阅 添加 <名称> <URL或模板名> [--关键词=词1,词2] [--屏蔽=词1]
+  - /订阅 模板：查看内置精选 RSS 源模板
+  - /订阅 列表 / 删除 <编号> / 暂停 <编号> / 恢复 <编号>
+  - /订阅 过滤 <编号> [+关键词1,词2 | -屏蔽词1 | 清空]
+  - /订阅 检查 [编号]：立即拉取最新内容
+  - /订阅 帮助：查看完整说明
+version: 1.0.0
+author: 云晓
+repo: https://github.com/yunxiao258/astrbot_plugin_rss_radar
