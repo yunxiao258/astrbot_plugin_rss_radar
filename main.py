@@ -17,11 +17,6 @@ from astrbot.api.message_components import Plain
 from astrbot.api.star import Context, Star, StarTools, register
 
 try:
-    from astrbot.core.utils.astrbot_path import get_astrbot_data_path
-except Exception:
-    get_astrbot_data_path = None  # type: ignore[assignment]
-
-try:
     from .feed_parser import PRESET_FEEDS, UnsafeURLError, fetch_feed, match_entry_filters, validate_safe_url
     from .hub_bridge import HUB_PROTOCOL_VERSION, emit_hub_event
     from .storage import RadarStorage
@@ -33,7 +28,7 @@ except ImportError:
 PLUGIN_NAME = "astrbot_plugin_rss_radar"
 PLUGIN_AUTHOR = "云晓"
 PLUGIN_DESC = "RSS / Atom 全网精准订阅雷达：精选源模板、正反向关键词过滤、SSRF 防护、AI 要点提炼与生态中枢联动"
-PLUGIN_VERSION = "1.0.1"
+PLUGIN_VERSION = "1.0.2"
 PLUGIN_REPO = "https://github.com/yunxiao258/astrbot_plugin_rss_radar"
 
 _CMD_RE = re.compile(r"^[\\/／]?\s*(?:订阅|rss|雷达)\b\s*(.*)$", re.IGNORECASE | re.S)
@@ -65,11 +60,7 @@ class RssRadarPlugin(Star):
             try:
                 self.data_dir = os.path.abspath(str(StarTools.get_data_dir(PLUGIN_NAME)))
             except Exception:
-                base_data = (
-                    get_astrbot_data_path()
-                    if callable(get_astrbot_data_path)
-                    else os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-                )
+                base_data = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
                 self.data_dir = os.path.join(os.path.abspath(base_data), "plugin_data", PLUGIN_NAME)
         self.store = RadarStorage(self.data_dir)
         self._poll_task: asyncio.Task | None = None
