@@ -10,7 +10,14 @@ help: |
   - /订阅 过滤 <编号> [+关键词1,词2 | -屏蔽词1 | 清空]
   - /订阅 检查 [编号]：立即拉取最新内容
   - /订阅 帮助：查看完整说明
-version: 1.0.2
+version: 1.0.3
 author: 云晓
 repo: https://github.com/yunxiao258/astrbot_plugin_rss_radar
 astrbot_version: ">=4.0.0"
+social_link: https://github.com/yunxiao258
+tags:
+  - rss
+  - atom
+  - monitor
+  - 订阅
+  - 推送

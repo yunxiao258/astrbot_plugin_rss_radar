@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """AstrBot 全网 RSS / Atom 精准订阅雷达插件（astrbot_plugin_rss_radar）。"""
 
 from __future__ import annotations
@@ -14,24 +13,38 @@ from astrbot.api import AstrBotConfig, logger
 from astrbot.api.all import MessageChain
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.message_components import Plain
-from astrbot.api.star import Context, Star, StarTools, register
+from astrbot.api.star import Context, Star, StarTools
 
 try:
-    from .feed_parser import PRESET_FEEDS, UnsafeURLError, fetch_feed, match_entry_filters, validate_safe_url
+    from .feed_parser import (
+        PRESET_FEEDS,
+        UnsafeURLError,
+        fetch_feed,
+        match_entry_filters,
+        validate_safe_url,
+    )
     from .hub_bridge import HUB_PROTOCOL_VERSION, emit_hub_event
     from .storage import RadarStorage
 except ImportError:
-    from feed_parser import PRESET_FEEDS, UnsafeURLError, fetch_feed, match_entry_filters, validate_safe_url
+    from feed_parser import (
+        PRESET_FEEDS,
+        UnsafeURLError,
+        fetch_feed,
+        match_entry_filters,
+        validate_safe_url,
+    )
     from hub_bridge import HUB_PROTOCOL_VERSION, emit_hub_event
     from storage import RadarStorage
 
 PLUGIN_NAME = "astrbot_plugin_rss_radar"
 PLUGIN_AUTHOR = "云晓"
 PLUGIN_DESC = "RSS / Atom 全网精准订阅雷达：精选源模板、正反向关键词过滤、SSRF 防护、AI 要点提炼与生态中枢联动"
-PLUGIN_VERSION = "1.0.2"
+PLUGIN_VERSION = "1.0.3"
 PLUGIN_REPO = "https://github.com/yunxiao258/astrbot_plugin_rss_radar"
 
-_CMD_RE = re.compile(r"^[\\/／]?\s*(?:订阅|rss|雷达)\b\s*(.*)$", re.IGNORECASE | re.S)
+_CMD_RE = re.compile(
+    r"^[\\/／]?\s*(?:订阅|rss|雷达)\b\s*(.*)$", re.IGNORECASE | re.DOTALL
+)
 _INC_FLAG_RE = re.compile(r"--(?:关键词|include|kw)\s*=\s*(\S+)", re.IGNORECASE)
 _EXC_FLAG_RE = re.compile(r"--(?:屏蔽|exclude|block)\s*=\s*(\S+)", re.IGNORECASE)
 
@@ -45,23 +58,33 @@ def _extract_group_id(umo: str) -> str:
     return s.rsplit(":", 1)[-1] if ":GroupMessage:" in s else ""
 
 
-@register(PLUGIN_NAME, PLUGIN_AUTHOR, PLUGIN_DESC, PLUGIN_VERSION, repo=PLUGIN_REPO)
 class RssRadarPlugin(Star):
     """RSS / Atom 订阅雷达插件。"""
 
     HUB_PROTOCOL_VERSION = HUB_PROTOCOL_VERSION
 
-    def __init__(self, context: Context, config: AstrBotConfig | None = None, data_dir: str | None = None) -> None:
+    def __init__(
+        self,
+        context: Context,
+        config: AstrBotConfig | None = None,
+        data_dir: str | None = None,
+    ) -> None:
         super().__init__(context)
         self.config: dict[str, Any] = config if isinstance(config, dict) else {}
         if data_dir:
             self.data_dir = os.path.abspath(data_dir)
         else:
             try:
-                self.data_dir = os.path.abspath(str(StarTools.get_data_dir(PLUGIN_NAME)))
+                self.data_dir = os.path.abspath(
+                    str(StarTools.get_data_dir(PLUGIN_NAME))
+                )
             except Exception:
-                base_data = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-                self.data_dir = os.path.join(os.path.abspath(base_data), "plugin_data", PLUGIN_NAME)
+                base_data = os.path.dirname(
+                    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+                )
+                self.data_dir = os.path.join(
+                    os.path.abspath(base_data), "plugin_data", PLUGIN_NAME
+                )
         self.store = RadarStorage(self.data_dir)
         self._poll_task: asyncio.Task | None = None
         self._running = False
@@ -101,7 +124,11 @@ class RssRadarPlugin(Star):
                 return True
         except Exception:
             pass
-        admins = {x.strip() for x in self._cfg_str("admin_user_ids", "").split(",") if x.strip()}
+        admins = {
+            x.strip()
+            for x in self._cfg_str("admin_user_ids", "").split(",")
+            if x.strip()
+        }
         return str(event.get_sender_id() or "").strip() in admins
 
     @staticmethod
@@ -140,7 +167,9 @@ class RssRadarPlugin(Star):
 
     # ==================== 拉取、筛选、摘要与推送 ====================
 
-    async def _fetch_wrapper(self, url: str, *, etag: str = "", last_modified: str = "") -> dict[str, Any]:
+    async def _fetch_wrapper(
+        self, url: str, *, etag: str = "", last_modified: str = ""
+    ) -> dict[str, Any]:
         """独立包装便于单元测试 mock 替换，且统一应用配置中的超时与代理。"""
         return await fetch_feed(
             url,
@@ -150,18 +179,27 @@ class RssRadarPlugin(Star):
             proxy_url=self._cfg_str("proxy_url", ""),
         )
 
-    async def _summarize_entries(self, feed_name: str, items: list[dict[str, str]]) -> str:
+    async def _summarize_entries(
+        self, feed_name: str, items: list[dict[str, str]]
+    ) -> str:
         if not self._cfg_bool("ai_summary_enabled", False) or not self.context:
             return ""
         try:
             prov = self.context.get_using_provider()
             if prov is None:
                 return ""
-            digest_lines = [f"- {it['title']}：{it.get('summary', '')[:120]}" for it in items[:5]]
-            prompt = f"请用简洁中文（不超过 120 字）提炼以下「{feed_name}」最新推送的核心看点：\n" + "\n".join(digest_lines)
+            digest_lines = [
+                f"- {it['title']}：{it.get('summary', '')[:120]}" for it in items[:5]
+            ]
+            prompt = (
+                f"请用简洁中文（不超过 120 字）提炼以下「{feed_name}」最新推送的核心看点：\n"
+                + "\n".join(digest_lines)
+            )
             resp = await asyncio.wait_for(prov.text_chat(prompt=prompt), timeout=25)
             chain = getattr(resp, "result_chain", None)
-            txt = "".join(getattr(c, "text", "") for c in (chain.chain if chain else [])).strip()
+            txt = "".join(
+                getattr(c, "text", "") for c in (chain.chain if chain else [])
+            ).strip()
             if getattr(resp, "role", "") == "err":
                 return ""
             return txt[:240]
@@ -169,15 +207,23 @@ class RssRadarPlugin(Star):
             logger.warning(f"【{PLUGIN_NAME}】AI 提炼要点失败，已降级原文展示: {exc}")
             return ""
 
-    async def check_single_feed(self, umo: str, feed: dict[str, Any], *, force_latest: bool = False) -> tuple[list[dict[str, str]], str]:
+    async def check_single_feed(
+        self, umo: str, feed: dict[str, Any], *, force_latest: bool = False
+    ) -> tuple[list[dict[str, str]], str]:
         """拉取单个订阅源，返回 (命中的新条目列表, 错误信息)。"""
         try:
             res = await self._fetch_wrapper(
                 feed["url"],
                 etag="" if force_latest else str(feed.get("etag", "")),
-                last_modified="" if force_latest else str(feed.get("last_modified", "")),
+                last_modified=""
+                if force_latest
+                else str(feed.get("last_modified", "")),
             )
-            first_baseline = (not force_latest) and (not float(feed.get("last_checked", 0) or 0)) and (not feed.get("seen_guids"))
+            first_baseline = (
+                (not force_latest)
+                and (not float(feed.get("last_checked", 0) or 0))
+                and (not feed.get("seen_guids"))
+            )
             feed["last_checked"] = time.time()
             feed["last_error"] = ""
             feed["fail_count"] = 0
@@ -219,8 +265,13 @@ class RssRadarPlugin(Star):
             self.store.save()
             return [], str(exc_err)
 
-    async def _format_push_message(self, feed: dict[str, Any], items: list[dict[str, str]]) -> str:
-        lines = [f"📡 RSS 雷达更新 · {feed['name']}（{len(items)} 条新动态）", "━━━━━━━━━━━━━━━━━━━━━━"]
+    async def _format_push_message(
+        self, feed: dict[str, Any], items: list[dict[str, str]]
+    ) -> str:
+        lines = [
+            f"📡 RSS 雷达更新 · {feed['name']}（{len(items)} 条新动态）",
+            "━━━━━━━━━━━━━━━━━━━━━━",
+        ]
         ai_txt = await self._summarize_entries(feed["name"], items)
         if ai_txt:
             lines.append(f"🤖 AI 速览：{ai_txt}")
@@ -243,7 +294,9 @@ class RssRadarPlugin(Star):
 
         async def _worker(umo: str, feed: dict[str, Any]) -> int:
             async with sem:
-                matched, err = await self.check_single_feed(umo, feed, force_latest=False)
+                matched, err = await self.check_single_feed(
+                    umo, feed, force_latest=False
+                )
                 if err:
                     logger.warning(f"【{PLUGIN_NAME}】拉取 {feed['name']} 失败: {err}")
                     return 0
@@ -266,14 +319,17 @@ class RssRadarPlugin(Star):
                         "count": len(matched),
                         "title": top["title"],
                         "link": top.get("link", ""),
-                        "summary": f"[{feed['name']}] {top['title']}" + (f" ({top['link']})" if top.get("link") else ""),
+                        "summary": f"[{feed['name']}] {top['title']}"
+                        + (f" ({top['link']})" if top.get("link") else ""),
                         "keywords": list(feed.get("include_kw") or []),
                     },
                     self.context,
                 )
                 return len(matched)
 
-        results = await asyncio.gather(*(_worker(u, f) for u, f in targets), return_exceptions=True)
+        results = await asyncio.gather(
+            *(_worker(u, f) for u, f in targets), return_exceptions=True
+        )
         for r in results:
             if isinstance(r, int):
                 pushed_total += r
@@ -287,7 +343,11 @@ class RssRadarPlugin(Star):
         raw = str(getattr(event, "message_str", "") or "").strip()
         m = _CMD_RE.match(raw)
         rest = (m.group(1) or "").strip() if m else ""
-        umo = str(getattr(event, "unified_msg_origin", "") or getattr(event, "session", "") or "default")
+        umo = str(
+            getattr(event, "unified_msg_origin", "")
+            or getattr(event, "session", "")
+            or "default"
+        )
 
         if not rest or rest in ("帮助", "help", "?"):
             return self._reply(
@@ -314,15 +374,32 @@ class RssRadarPlugin(Star):
         if sub in ("列表", "list"):
             feeds = self.store.list_feeds(umo)
             if not feeds:
-                return self._reply(event, "当前会话暂无订阅源。发送 /订阅 模板 查看精选源，或 /订阅 添加 <名称> <URL>。")
+                return self._reply(
+                    event,
+                    "当前会话暂无订阅源。发送 /订阅 模板 查看精选源，或 /订阅 添加 <名称> <URL>。",
+                )
             lines = [f"📡 本会话 RSS 订阅列表（共 {len(feeds)} 个）："]
             for f in feeds:
                 st = "运行中" if f.get("enabled", True) else "已暂停"
-                inc_s = f" 关注:[{','.join(f['include_kw'])}]" if f.get("include_kw") else ""
-                exc_s = f" 屏蔽:[{','.join(f['exclude_kw'])}]" if f.get("exclude_kw") else ""
+                inc_s = (
+                    f" 关注:[{','.join(f['include_kw'])}]"
+                    if f.get("include_kw")
+                    else ""
+                )
+                exc_s = (
+                    f" 屏蔽:[{','.join(f['exclude_kw'])}]"
+                    if f.get("exclude_kw")
+                    else ""
+                )
                 err_s = f" ⚠️{f['last_error'][:36]}" if f.get("last_error") else ""
-                last_t = datetime.fromtimestamp(f["last_checked"]).strftime("%m-%d %H:%M") if f.get("last_checked") else "未检查"
-                lines.append(f"#{f['id']} [{st}] {f['name']} · 推送{f.get('pushed_count', 0)}条 · {last_t}{inc_s}{exc_s}{err_s}")
+                last_t = (
+                    datetime.fromtimestamp(f["last_checked"]).strftime("%m-%d %H:%M")
+                    if f.get("last_checked")
+                    else "未检查"
+                )
+                lines.append(
+                    f"#{f['id']} [{st}] {f['name']} · 推送{f.get('pushed_count', 0)}条 · {last_t}{inc_s}{exc_s}{err_s}"
+                )
             return self._reply(event, "\n".join(lines))
 
         if sub in ("添加", "add", "新增"):
@@ -338,7 +415,9 @@ class RssRadarPlugin(Star):
             removed = self.store.remove_feed(umo, int(tail))
             if not removed:
                 return self._reply(event, f"未找到订阅源 #{tail}")
-            return self._reply(event, f"🗑️ 已删除订阅源 #{removed['id']}「{removed['name']}」")
+            return self._reply(
+                event, f"🗑️ 已删除订阅源 #{removed['id']}「{removed['name']}」"
+            )
 
         if sub in ("暂停", "pause", "恢复", "resume"):
             if self._cfg_bool("admin_only_manage", False) and not self._is_admin(event):
@@ -350,14 +429,19 @@ class RssRadarPlugin(Star):
                 return self._reply(event, f"未找到订阅源 #{tail}")
             feed["enabled"] = sub in ("恢复", "resume")
             self.store.save()
-            return self._reply(event, f"✅ 订阅源 #{feed['id']}「{feed['name']}」已{'恢复轮询' if feed['enabled'] else '暂停轮询'}")
+            return self._reply(
+                event,
+                f"✅ 订阅源 #{feed['id']}「{feed['name']}」已{'恢复轮询' if feed['enabled'] else '暂停轮询'}",
+            )
 
         if sub in ("过滤", "filter"):
             if self._cfg_bool("admin_only_manage", False) and not self._is_admin(event):
                 return self._reply(event, "当前配置仅限管理员管理订阅源")
             toks = tail.split(maxsplit=1)
             if len(toks) < 2 or not toks[0].isdigit():
-                return self._reply(event, "用法：/订阅 过滤 <编号> +关键词1,词2 ｜ -屏蔽词1 ｜ 清空")
+                return self._reply(
+                    event, "用法：/订阅 过滤 <编号> +关键词1,词2 ｜ -屏蔽词1 ｜ 清空"
+                )
             feed = self.store.get_feed(umo, int(toks[0]))
             if not feed:
                 return self._reply(event, f"未找到订阅源 #{toks[0]}")
@@ -366,9 +450,13 @@ class RssRadarPlugin(Star):
                 feed["include_kw"] = []
                 feed["exclude_kw"] = []
             elif expr.startswith("+"):
-                feed["include_kw"] = sorted(set(feed.get("include_kw", []) + _split_kw(expr[1:])))
+                feed["include_kw"] = sorted(
+                    set(feed.get("include_kw", []) + _split_kw(expr[1:]))
+                )
             elif expr.startswith("-"):
-                feed["exclude_kw"] = sorted(set(feed.get("exclude_kw", []) + _split_kw(expr[1:])))
+                feed["exclude_kw"] = sorted(
+                    set(feed.get("exclude_kw", []) + _split_kw(expr[1:]))
+                )
             else:
                 feed["include_kw"] = _split_kw(expr)
             self.store.save()
@@ -387,12 +475,18 @@ class RssRadarPlugin(Star):
                 target = self.store.get_feed(umo, int(tail))
                 if not target:
                     return self._reply(event, f"未找到订阅源 #{tail}")
-                items, err = await self.check_single_feed(umo, target, force_latest=True)
+                items, err = await self.check_single_feed(
+                    umo, target, force_latest=True
+                )
                 if err:
                     return self._reply(event, f"❌ 拉取「{target['name']}」失败：{err}")
                 if not items:
-                    return self._reply(event, f"📭 「{target['name']}」当前没有匹配过滤规则的条目")
-                return self._reply(event, await self._format_push_message(target, items))
+                    return self._reply(
+                        event, f"📭 「{target['name']}」当前没有匹配过滤规则的条目"
+                    )
+                return self._reply(
+                    event, await self._format_push_message(target, items)
+                )
             # 批量检查当前会话全部启用的源（仅增量新条目）
             blocks: list[str] = []
             for f in feeds:
@@ -402,7 +496,10 @@ class RssRadarPlugin(Star):
                 if items:
                     blocks.append(await self._format_push_message(f, items))
             if not blocks:
-                return self._reply(event, "✅ 已检查全部订阅源，暂无新的匹配更新（如需预览历史最新条目请指定编号：/订阅 检查 1）。")
+                return self._reply(
+                    event,
+                    "✅ 已检查全部订阅源，暂无新的匹配更新（如需预览历史最新条目请指定编号：/订阅 检查 1）。",
+                )
             return self._reply(event, "\n\n".join(blocks[:3]))
 
         return self._reply(event, "未识别子指令，请发送 /订阅 帮助 查看用法。")
@@ -410,7 +507,9 @@ class RssRadarPlugin(Star):
     async def _handle_add(self, event: AstrMessageEvent, umo: str, spec: str):
         max_feeds = self._cfg_int("max_feeds_per_session", 15, min_val=1)
         if len(self.store.list_feeds(umo)) >= max_feeds:
-            return self._reply(event, f"本会话订阅源已达上限（{max_feeds} 个），请先删除不用的订阅")
+            return self._reply(
+                event, f"本会话订阅源已达上限（{max_feeds} 个），请先删除不用的订阅"
+            )
 
         inc_kw: list[str] = []
         exc_kw: list[str] = []
@@ -425,7 +524,10 @@ class RssRadarPlugin(Star):
 
         toks = spec.strip().split()
         if not toks:
-            return self._reply(event, "用法：/订阅 添加 <名称> <URL> 或 /订阅 添加 <模板ID> [--关键词=AI] [--屏蔽=广告]")
+            return self._reply(
+                event,
+                "用法：/订阅 添加 <名称> <URL> 或 /订阅 添加 <模板ID> [--关键词=AI] [--屏蔽=广告]",
+            )
 
         if len(toks) == 1 and toks[0].lower() in PRESET_FEEDS:
             preset = PRESET_FEEDS[toks[0].lower()]
@@ -440,12 +542,16 @@ class RssRadarPlugin(Star):
             url = toks[-1]
             name = " ".join(toks[:-1])
         else:
-            return self._reply(event, "未识别模板名或有效 URL。发送 /订阅 模板 查看内置源。")
+            return self._reply(
+                event, "未识别模板名或有效 URL。发送 /订阅 模板 查看内置源。"
+            )
 
         # 查重
         for ex in self.store.list_feeds(umo):
             if ex.get("url") == url:
-                return self._reply(event, f"该链接已存在于订阅 #{ex['id']}「{ex['name']}」")
+                return self._reply(
+                    event, f"该链接已存在于订阅 #{ex['id']}「{ex['name']}」"
+                )
 
         try:
             res = await self._fetch_wrapper(url)
@@ -455,7 +561,11 @@ class RssRadarPlugin(Star):
             return self._reply(event, f"❌ 验证订阅源失败（{url}）：{err}")
 
         entries = res.get("entries") or []
-        final_name = name if name != url.split("//", 1)[-1].split("/", 1)[0] else (res.get("title") or name)
+        final_name = (
+            name
+            if name != url.split("//", 1)[-1].split("/", 1)[0]
+            else (res.get("title") or name)
+        )
         # 首次添加记录当前已有条目 GUID 作为基线，防止首次轮询刷屏
         feed = self.store.add_feed(
             umo=umo,
@@ -491,13 +601,21 @@ class RssRadarPlugin(Star):
             "actions": ["list_feeds", "add_feed", "remove_feed", "check_now"],
         }
 
-    async def hub_action(self, action: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+    async def hub_action(
+        self, action: str, params: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         p = params or {}
         if action == "list_feeds":
             umo = str(p.get("umo", "")).strip()
             if umo:
                 return {"ok": True, "data": {"feeds": self.store.list_feeds(umo)}}
-            return {"ok": True, "data": {"overview": self.store.stats_overview(), "presets": list(PRESET_FEEDS.keys())}}
+            return {
+                "ok": True,
+                "data": {
+                    "overview": self.store.stats_overview(),
+                    "presets": list(PRESET_FEEDS.keys()),
+                },
+            }
         if action == "add_feed":
             umo = str(p.get("umo", "")).strip()
             url = str(p.get("url", "")).strip()
@@ -515,7 +633,10 @@ class RssRadarPlugin(Star):
                 return {"ok": False, "error": f"本会话订阅源已达上限（{max_feeds} 个）"}
             for ex in existing:
                 if ex.get("url") == url:
-                    return {"ok": False, "error": f"该链接已存在于订阅 #{ex['id']}「{ex['name']}」"}
+                    return {
+                        "ok": False,
+                        "error": f"该链接已存在于订阅 #{ex['id']}「{ex['name']}」",
+                    }
             try:
                 await asyncio.to_thread(validate_safe_url, url, resolve_dns=False)
             except UnsafeURLError as exc:
@@ -524,10 +645,17 @@ class RssRadarPlugin(Star):
                 umo,
                 name,
                 url,
-                include_kw=_split_kw(str(p.get("include_kw", ""))) if isinstance(p.get("include_kw"), str) else list(p.get("include_kw") or []),
-                exclude_kw=_split_kw(str(p.get("exclude_kw", ""))) if isinstance(p.get("exclude_kw"), str) else list(p.get("exclude_kw") or []),
+                include_kw=_split_kw(str(p.get("include_kw", "")))
+                if isinstance(p.get("include_kw"), str)
+                else list(p.get("include_kw") or []),
+                exclude_kw=_split_kw(str(p.get("exclude_kw", "")))
+                if isinstance(p.get("exclude_kw"), str)
+                else list(p.get("exclude_kw") or []),
             )
-            return {"ok": True, "data": {"id": feed["id"], "name": feed["name"], "url": feed["url"]}}
+            return {
+                "ok": True,
+                "data": {"id": feed["id"], "name": feed["name"], "url": feed["url"]},
+            }
         if action == "remove_feed":
             umo = str(p.get("umo", "")).strip()
             try:
@@ -537,7 +665,11 @@ class RssRadarPlugin(Star):
             if not umo or fid <= 0:
                 return {"ok": False, "error": "缺少 umo 或 feed_id"}
             rem = self.store.remove_feed(umo, fid)
-            return {"ok": bool(rem), "data": rem or {}, "error": "" if rem else f"未找到订阅 #{fid}"}
+            return {
+                "ok": bool(rem),
+                "data": rem or {},
+                "error": "" if rem else f"未找到订阅 #{fid}",
+            }
         if action == "check_now":
             pushed = await self.poll_all_feeds()
             return {"ok": True, "data": {"pushed": pushed}}

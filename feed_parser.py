@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """RSS 2.0 / Atom / RDF 解析器与 SSRF 安全抓取模块（零额外 XML 第三方依赖）。"""
 
 from __future__ import annotations
@@ -21,13 +20,41 @@ _WS_RE = re.compile(r"\s+")
 
 # 内置精选 RSS 源模板
 PRESET_FEEDS: dict[str, dict[str, str]] = {
-    "36kr": {"name": "36氪快讯", "url": "https://36kr.com/feed", "desc": "国内科技创投与互联网动态"},
-    "sspai": {"name": "少数派", "url": "https://sspai.com/feed", "desc": "数字生活、效率工具与精选评测"},
-    "ruanyifeng": {"name": "阮一峰周刊", "url": "https://www.ruanyifeng.com/blog/atom.xml", "desc": "科技爱好者周刊与前端工程文章"},
-    "v2ex": {"name": "V2EX 热帖", "url": "https://www.v2ex.com/index.xml", "desc": "创意工作者与开发者社区热门主题"},
-    "hn": {"name": "Hacker News", "url": "https://hnrss.org/frontpage", "desc": "全球极客与 AI 前沿头条"},
-    "github_blog": {"name": "GitHub Blog", "url": "https://github.blog/feed/", "desc": "GitHub 官方工程与产品发布"},
-    "python_insider": {"name": "Python Insider", "url": "https://blog.python.org/feeds/posts/default", "desc": "Python 官方版本发布公告"},
+    "36kr": {
+        "name": "36氪快讯",
+        "url": "https://36kr.com/feed",
+        "desc": "国内科技创投与互联网动态",
+    },
+    "sspai": {
+        "name": "少数派",
+        "url": "https://sspai.com/feed",
+        "desc": "数字生活、效率工具与精选评测",
+    },
+    "ruanyifeng": {
+        "name": "阮一峰周刊",
+        "url": "https://www.ruanyifeng.com/blog/atom.xml",
+        "desc": "科技爱好者周刊与前端工程文章",
+    },
+    "v2ex": {
+        "name": "V2EX 热帖",
+        "url": "https://www.v2ex.com/index.xml",
+        "desc": "创意工作者与开发者社区热门主题",
+    },
+    "hn": {
+        "name": "Hacker News",
+        "url": "https://hnrss.org/frontpage",
+        "desc": "全球极客与 AI 前沿头条",
+    },
+    "github_blog": {
+        "name": "GitHub Blog",
+        "url": "https://github.blog/feed/",
+        "desc": "GitHub 官方工程与产品发布",
+    },
+    "python_insider": {
+        "name": "Python Insider",
+        "url": "https://blog.python.org/feeds/posts/default",
+        "desc": "Python 官方版本发布公告",
+    },
 }
 
 
@@ -66,7 +93,11 @@ def validate_safe_url(url: str, *, resolve_dns: bool = True) -> str:
     host = (parsed.hostname or "").strip().lower()
     if not host:
         raise UnsafeURLError("订阅链接缺少有效主机名")
-    if host in ("localhost", "localhost.localdomain", "metadata.google.internal") or host.endswith(".local"):
+    if host in (
+        "localhost",
+        "localhost.localdomain",
+        "metadata.google.internal",
+    ) or host.endswith(".local"):
         raise UnsafeURLError(f"禁止访问本地或内网域名：{host}")
     try:
         ipaddress.ip_address(host)
@@ -77,7 +108,11 @@ def validate_safe_url(url: str, *, resolve_dns: bool = True) -> str:
         raise UnsafeURLError(f"禁止访问非公网 IP 地址：{host}")
     if resolve_dns and not is_ip:
         try:
-            infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
+            infos = socket.getaddrinfo(
+                host,
+                parsed.port or (443 if parsed.scheme == "https" else 80),
+                type=socket.SOCK_STREAM,
+            )
         except OSError as exc:
             raise UnsafeURLError(f"域名解析失败（{host}）：{exc}") from exc
         for info in infos:
@@ -111,7 +146,9 @@ def _child_text(elem: ET.Element, *names: str) -> str:
     return ""
 
 
-def parse_feed_xml(xml_text: str, *, max_items: int = 30) -> tuple[str, list[dict[str, str]]]:
+def parse_feed_xml(
+    xml_text: str, *, max_items: int = 30
+) -> tuple[str, list[dict[str, str]]]:
     """解析 RSS 2.0 / Atom / RDF XML，返回 (频道标题, 条目列表)。"""
     cleaned = (xml_text or "").lstrip("\ufeff \t\r\n")
     if not cleaned:
@@ -142,13 +179,17 @@ def parse_feed_xml(xml_text: str, *, max_items: int = 30) -> tuple[str, list[dic
             pub = _child_text(ch, "updated", "published")
             if not title and not link:
                 continue
-            entries.append({
-                "guid": hashlib.sha1(guid.encode("utf-8", "ignore")).hexdigest()[:16],
-                "title": title or "(无标题)",
-                "link": link,
-                "summary": summary,
-                "published": pub[:32],
-            })
+            entries.append(
+                {
+                    "guid": hashlib.sha1(guid.encode("utf-8", "ignore")).hexdigest()[
+                        :16
+                    ],
+                    "title": title or "(无标题)",
+                    "link": link,
+                    "summary": summary,
+                    "published": pub[:32],
+                }
+            )
             if len(entries) >= max_items:
                 break
     else:
@@ -169,17 +210,23 @@ def parse_feed_xml(xml_text: str, *, max_items: int = 30) -> tuple[str, list[dic
             title = _strip_html(_child_text(it, "title"), 140)
             link = _child_text(it, "link")
             guid = _child_text(it, "guid") or link or title
-            summary = _strip_html(_child_text(it, "description", "encoded", "content"), 240)
+            summary = _strip_html(
+                _child_text(it, "description", "encoded", "content"), 240
+            )
             pub = _child_text(it, "pubDate", "date")
             if not title and not link:
                 continue
-            entries.append({
-                "guid": hashlib.sha1(guid.encode("utf-8", "ignore")).hexdigest()[:16],
-                "title": title or "(无标题)",
-                "link": link,
-                "summary": summary,
-                "published": pub[:32],
-            })
+            entries.append(
+                {
+                    "guid": hashlib.sha1(guid.encode("utf-8", "ignore")).hexdigest()[
+                        :16
+                    ],
+                    "title": title or "(无标题)",
+                    "link": link,
+                    "summary": summary,
+                    "published": pub[:32],
+                }
+            )
 
     return feed_title, entries
 
@@ -208,15 +255,25 @@ async def fetch_feed(
 
     async with aiohttp.ClientSession(timeout=timeout) as session:
         for _ in range(4):
-            async with session.get(cur_url, headers=headers, proxy=proxy, allow_redirects=False) as resp:
+            async with session.get(
+                cur_url, headers=headers, proxy=proxy, allow_redirects=False
+            ) as resp:
                 if resp.status == 304:
-                    return {"not_modified": True, "etag": etag, "last_modified": last_modified, "title": "", "entries": []}
+                    return {
+                        "not_modified": True,
+                        "etag": etag,
+                        "last_modified": last_modified,
+                        "title": "",
+                        "entries": [],
+                    }
                 if resp.status in (301, 302, 303, 307, 308):
                     loc = resp.headers.get("Location", "").strip()
                     if not loc:
                         raise RuntimeError(f"HTTP {resp.status} 缺少重定向 Location")
                     nxt = urllib.parse.urljoin(cur_url, loc)
-                    cur_url = await asyncio.to_thread(validate_safe_url, nxt, resolve_dns=True)
+                    cur_url = await asyncio.to_thread(
+                        validate_safe_url, nxt, resolve_dns=True
+                    )
                     continue
                 if resp.status >= 400:
                     raise RuntimeError(f"HTTP {resp.status}")
@@ -244,7 +301,9 @@ async def fetch_feed(
     raise RuntimeError("重定向次数过多（超过 3 次）")
 
 
-def match_entry_filters(entry: dict[str, str], include_kw: list[str], exclude_kw: list[str]) -> bool:
+def match_entry_filters(
+    entry: dict[str, str], include_kw: list[str], exclude_kw: list[str]
+) -> bool:
     """按正反向关键词过滤条目（大小写不敏感）。"""
     haystack = f"{entry.get('title', '')} {entry.get('summary', '')}".lower()
     if exclude_kw:

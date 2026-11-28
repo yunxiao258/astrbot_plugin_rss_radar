@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """RSS 订阅雷达数据存储（按会话 UMO 隔离、已读去重环形缓冲、条件抓取缓存）。"""
 
 from __future__ import annotations
@@ -53,7 +52,9 @@ class RadarStorage:
         self.data_dir = os.path.abspath(data_dir)
         os.makedirs(self.data_dir, exist_ok=True)
         self.feeds_path = os.path.join(self.data_dir, "feeds.json")
-        self.feeds: dict[str, list[dict[str, Any]]] = safe_read_json(self.feeds_path, {})
+        self.feeds: dict[str, list[dict[str, Any]]] = safe_read_json(
+            self.feeds_path, {}
+        )
 
     def save(self, *, do_fsync: bool = False) -> None:
         atomic_write_json(self.feeds_path, self.feeds, do_fsync=do_fsync)
@@ -138,6 +139,15 @@ class RadarStorage:
 
     def stats_overview(self) -> dict[str, int]:
         total = sum(len(v) for v in self.feeds.values())
-        enabled = sum(1 for v in self.feeds.values() for x in v if x.get("enabled", True))
-        pushed = sum(int(x.get("pushed_count", 0)) for v in self.feeds.values() for x in v)
-        return {"sessions": len([k for k, v in self.feeds.items() if v]), "feeds_total": total, "feeds_enabled": enabled, "pushed_total": pushed}
+        enabled = sum(
+            1 for v in self.feeds.values() for x in v if x.get("enabled", True)
+        )
+        pushed = sum(
+            int(x.get("pushed_count", 0)) for v in self.feeds.values() for x in v
+        )
+        return {
+            "sessions": len([k for k, v in self.feeds.items() if v]),
+            "feeds_total": total,
+            "feeds_enabled": enabled,
+            "pushed_total": pushed,
+        }
