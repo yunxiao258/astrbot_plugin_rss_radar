@@ -17,6 +17,11 @@ from astrbot.api.message_components import Plain
 from astrbot.api.star import Context, Star, StarTools, register
 
 try:
+    from astrbot.core.utils.astrbot_path import get_astrbot_data_path
+except Exception:
+    get_astrbot_data_path = None  # type: ignore[assignment]
+
+try:
     from .feed_parser import PRESET_FEEDS, UnsafeURLError, fetch_feed, match_entry_filters, validate_safe_url
     from .hub_bridge import HUB_PROTOCOL_VERSION, emit_hub_event
     from .storage import RadarStorage
@@ -28,7 +33,7 @@ except ImportError:
 PLUGIN_NAME = "astrbot_plugin_rss_radar"
 PLUGIN_AUTHOR = "云晓"
 PLUGIN_DESC = "RSS / Atom 全网精准订阅雷达：精选源模板、正反向关键词过滤、SSRF 防护、AI 要点提炼与生态中枢联动"
-PLUGIN_VERSION = "1.0.0"
+PLUGIN_VERSION = "1.0.1"
 PLUGIN_REPO = "https://github.com/yunxiao258/astrbot_plugin_rss_radar"
 
 _CMD_RE = re.compile(r"^[\\/／]?\s*(?:订阅|rss|雷达)\b\s*(.*)$", re.IGNORECASE | re.S)
@@ -60,7 +65,12 @@ class RssRadarPlugin(Star):
             try:
                 self.data_dir = os.path.abspath(str(StarTools.get_data_dir(PLUGIN_NAME)))
             except Exception:
-                self.data_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "plugin_data", PLUGIN_NAME)
+                base_data = (
+                    get_astrbot_data_path()
+                    if callable(get_astrbot_data_path)
+                    else os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+                )
+                self.data_dir = os.path.join(os.path.abspath(base_data), "plugin_data", PLUGIN_NAME)
         self.store = RadarStorage(self.data_dir)
         self._poll_task: asyncio.Task | None = None
         self._running = False
@@ -176,6 +186,7 @@ class RssRadarPlugin(Star):
                 etag="" if force_latest else str(feed.get("etag", "")),
                 last_modified="" if force_latest else str(feed.get("last_modified", "")),
             )
+            first_baseline = (not force_latest) and (not float(feed.get("last_checked", 0) or 0)) and (not feed.get("seen_guids"))
             feed["last_checked"] = time.time()
             feed["last_error"] = ""
             feed["fail_count"] = 0
@@ -188,6 +199,11 @@ class RssRadarPlugin(Star):
                 feed["last_modified"] = res["last_modified"]
 
             entries = res.get("entries") or []
+            if first_baseline:
+                # 通过中枢面板等途径添加的订阅源，首次轮询先静默建立历史基线防刷屏
+                self.store.mark_seen(feed, [e["guid"] for e in entries])
+                self.store.save()
+                return [], ""
             seen_set = set(feed.get("seen_guids") or [])
             inc = list(feed.get("include_kw") or [])
             exc = list(feed.get("exclude_kw") or [])
@@ -502,6 +518,13 @@ class RssRadarPlugin(Star):
                     name = preset["name"]
             if not umo or not url:
                 return {"ok": False, "error": "缺少 umo 或 url"}
+            max_feeds = self._cfg_int("max_feeds_per_session", 15, min_val=1)
+            existing = self.store.list_feeds(umo)
+            if len(existing) >= max_feeds:
+                return {"ok": False, "error": f"本会话订阅源已达上限（{max_feeds} 个）"}
+            for ex in existing:
+                if ex.get("url") == url:
+                    return {"ok": False, "error": f"该链接已存在于订阅 #{ex['id']}「{ex['name']}」"}
             try:
                 await asyncio.to_thread(validate_safe_url, url, resolve_dns=False)
             except UnsafeURLError as exc:
@@ -516,7 +539,10 @@ class RssRadarPlugin(Star):
             return {"ok": True, "data": {"id": feed["id"], "name": feed["name"], "url": feed["url"]}}
         if action == "remove_feed":
             umo = str(p.get("umo", "")).strip()
-            fid = int(p.get("feed_id", 0) or 0)
+            try:
+                fid = int(p.get("feed_id", 0) or 0)
+            except (TypeError, ValueError):
+                return {"ok": False, "error": "feed_id 必须为整数"}
             if not umo or fid <= 0:
                 return {"ok": False, "error": "缺少 umo 或 feed_id"}
             rem = self.store.remove_feed(umo, fid)

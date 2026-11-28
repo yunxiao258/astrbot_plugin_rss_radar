@@ -40,8 +40,11 @@ def _is_forbidden_ip(ip_str: str) -> bool:
         ip = ipaddress.ip_address(ip_str)
     except ValueError:
         return True
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
     return bool(
-        ip.is_private
+        not ip.is_global
+        or ip.is_private
         or ip.is_loopback
         or ip.is_link_local
         or ip.is_multicast
@@ -113,6 +116,8 @@ def parse_feed_xml(xml_text: str, *, max_items: int = 30) -> tuple[str, list[dic
     cleaned = (xml_text or "").lstrip("\ufeff \t\r\n")
     if not cleaned:
         return "", []
+    if "<!entity" in cleaned.lower():
+        raise ValueError("拒绝包含 XML 实体声明（<!ENTITY）的不安全内容")
     root = ET.fromstring(cleaned)
     root_tag = _local_tag(root.tag)
     entries: list[dict[str, str]] = []

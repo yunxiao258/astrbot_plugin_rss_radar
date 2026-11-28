@@ -74,8 +74,10 @@ class TestRssRadar(unittest.TestCase):
 
     def test_schema_covers_all_config_keys(self) -> None:
         pdir = os.path.dirname(os.path.abspath(__file__))
-        schema = json.load(open(os.path.join(pdir, "_conf_schema.json"), encoding="utf-8-sig"))
-        src = open(os.path.join(pdir, "main.py"), encoding="utf-8-sig").read()
+        with open(os.path.join(pdir, "_conf_schema.json"), encoding="utf-8-sig") as f:
+            schema = json.load(f)
+        with open(os.path.join(pdir, "main.py"), encoding="utf-8-sig") as f:
+            src = f.read()
         used = set(re.findall(r'_cfg_(?:int|bool|str)\("([^"]+)"', src))
         self.assertEqual(used, set(schema.keys()))
 
@@ -92,12 +94,17 @@ class TestRssRadar(unittest.TestCase):
         self.assertEqual(at_title, "Tech Atom")
         self.assertEqual(at_items[0]["link"], "https://example.com/a1")
 
+        with self.assertRaises(ValueError):
+            parse_feed_xml('<!DOCTYPE foo [<!ENTITY xxe "boom">]><rss><channel><title>&xxe;</title></channel></rss>')
+
     def test_ssrf_protection(self) -> None:
         for bad in (
             "file:///etc/passwd",
             "http://127.0.0.1:8686/api",
             "http://localhost/secret",
             "http://169.254.169.254/latest/meta-data/",
+            "http://100.64.0.1/internal",
+            "http://[::ffff:127.0.0.1]/feed",
             "http://10.0.0.1/feed.xml",
             "http://192.168.1.1/rss",
             "https://user:pass@example.com/feed",
@@ -155,6 +162,10 @@ class TestRssRadar(unittest.TestCase):
             self.assertFalse(bad["ok"])
             ok = await self.plugin.hub_action("add_feed", {"umo": "g:1", "url": "36kr"})
             self.assertTrue(ok["ok"])
+            dup = await self.plugin.hub_action("add_feed", {"umo": "g:1", "url": "36kr"})
+            self.assertFalse(dup["ok"])
+            bad_rm = await self.plugin.hub_action("remove_feed", {"umo": "g:1", "feed_id": "abc"})
+            self.assertFalse(bad_rm["ok"])
             lst = await self.plugin.hub_action("list_feeds", {"umo": "g:1"})
             self.assertEqual(len(lst["data"]["feeds"]), 1)
             rm = await self.plugin.hub_action("remove_feed", {"umo": "g:1", "feed_id": ok["data"]["id"]})
